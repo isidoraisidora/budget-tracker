@@ -390,7 +390,9 @@ h1 { color: #294335; }
 .goal-amounts { display: flex; align-items: baseline; gap: 5px; margin-top: 9px; }
 .goal-amounts strong { color: #344a39; font-size: 15px; font-variant-numeric: tabular-nums; }
 .goal-amounts span { color: #929b8d; font-size: 10px; }
-.goal-save-link { margin-top: 12px; padding: 0; border: 0; background: none; color: #337b52; font-size: 10px; font-weight: 600; }
+.goal-card-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; }
+.goal-save-link { padding: 0; border: 0; background: none; color: #337b52; font-size: 10px; font-weight: 600; }
+.goal-remove-link { color: #b44f4f; }
 .goal-save-link:disabled { color: #9a9d91; cursor: default; }
 .empty-goals { display: flex; align-items: center; gap: 11px; padding: 13px; border: 1px dashed #e3d7bc; border-radius: 6px; background: rgba(255,255,255,.68); }
 .empty-goal-spark { display: grid; flex: 0 0 35px; width: 35px; height: 35px; place-items: center; border-radius: 10px; background: #fff0cf; color: #d39629; font-size: 20px; }

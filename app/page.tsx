@@ -63,7 +63,7 @@ export default function Home() {
   const [saveAttempt, setSaveAttempt] = useState(0);
   const saveQueue = useRef(Promise.resolve());
   const activeUserRef = useRef<string | null>(null);
-  const [modal, setModal] = useState<"transaction" | "account" | "goal" | "save" | null>(null);
+  const [modal, setModal] = useState<"transaction" | "account" | "goal" | "save" | "remove" | null>(null);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [selectedGoalId, setSelectedGoalId] = useState("");
   const [transactionType, setTransactionType] = useState<"expense" | "deposit" | "withdrawal" | "payment">("expense");
@@ -370,10 +370,10 @@ export default function Home() {
     })));
   }
 
-  function openModal(nextModal: "transaction" | "account" | "goal" | "save", goalId?: string) {
+  function openModal(nextModal: "transaction" | "account" | "goal" | "save" | "remove", goalId?: string) {
     setFormError("");
     if (nextModal === "transaction") setTransactionType("expense");
-    if (nextModal === "save") setSelectedGoalId(goalId ?? goals.find((goal) => goal.saved < goal.target)?.id ?? goals[0]?.id ?? "");
+    if (nextModal === "save" || nextModal === "remove") setSelectedGoalId(goalId ?? goals.find((goal) => goal.saved < goal.target)?.id ?? goals[0]?.id ?? "");
     setModal(nextModal);
   }
 
@@ -467,6 +467,28 @@ export default function Home() {
         return;
       }
       setGoals((current) => [...current, { id: crypto.randomUUID(), name, target, saved: 0 }]);
+      setModal(null);
+      return;
+    }
+
+    if (modal === "remove") {
+      const goal = goals.find((item) => item.id === selectedGoalId);
+      const amount = Number(form.get("amount"));
+      if (!goal) {
+        setFormError("Choose a savings goal.");
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setFormError("Enter an amount greater than zero.");
+        return;
+      }
+      if (amount > goal.saved) {
+        setFormError("You can't remove more than this goal has saved.");
+        return;
+      }
+      setGoals((current) => current.map((item) =>
+        item.id === goal.id ? { ...item, saved: item.saved - amount } : item,
+      ));
       setModal(null);
       return;
     }
@@ -761,9 +783,16 @@ export default function Home() {
                       <h3>{goal.name}</h3>
                       <div className="goal-progress-track"><span style={{ width: `${progress}%` }} /></div>
                       <div className="goal-amounts"><strong>{money(goal.saved)}</strong><span>of {money(goal.target)}</span></div>
-                      <button className="goal-save-link" onClick={() => openModal("save", goal.id)} disabled={progress >= 100}>
-                        {progress >= 100 ? "Goal reached!" : "Add to this goal  →"}
-                      </button>
+                      <div className="goal-card-actions">
+                        <button className="goal-save-link" onClick={() => openModal("save", goal.id)} disabled={progress >= 100}>
+                          {progress >= 100 ? "Goal reached!" : "Add to this goal  →"}
+                        </button>
+                        {goal.saved > 0 && (
+                          <button className="goal-save-link goal-remove-link" onClick={() => openModal("remove", goal.id)}>
+                            Remove money
+                          </button>
+                        )}
+                      </div>
                     </article>
                   );
                 })}
@@ -934,8 +963,8 @@ export default function Home() {
           <section className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <div className="modal-heading">
               <div>
-                <p className="eyebrow">{modal === "account" ? "YOUR MONEY, ORGANIZED" : modal === "goal" || modal === "save" ? "SMALL STEPS, BIG PLANS" : "KEEP YOUR BALANCE CLOSE"}</p>
-                <h2 id="modal-title">{modal === "account" ? "Add an account" : modal === "goal" ? "Make a savings goal" : modal === "save" ? "Add to your savings" : transactionType === "expense" ? "Add a transaction" : transactionType === "deposit" ? "Add money" : transactionType === "payment" ? "Pay a credit card" : "Move card money to cash"}</h2>
+                <p className="eyebrow">{modal === "account" ? "YOUR MONEY, ORGANIZED" : modal === "goal" || modal === "save" || modal === "remove" ? "SMALL STEPS, BIG PLANS" : "KEEP YOUR BALANCE CLOSE"}</p>
+                <h2 id="modal-title">{modal === "account" ? "Add an account" : modal === "goal" ? "Make a savings goal" : modal === "save" ? "Add to your savings" : modal === "remove" ? "Remove saved money" : transactionType === "expense" ? "Add a transaction" : transactionType === "deposit" ? "Add money" : transactionType === "payment" ? "Pay a credit card" : "Move card money to cash"}</h2>
               </div>
               <button className="modal-close" onClick={() => setModal(null)} aria-label="Close dialog">×</button>
             </div>
@@ -968,6 +997,12 @@ export default function Home() {
                   <label className="field-label">Date<input name="date" type="date" defaultValue={currentDate} required /></label>
                   <label className="field-label">Comment (optional)<input name="comment" type="text" maxLength={200} placeholder="Add a note about this activity" /></label>
                 </>
+              ) : modal === "remove" ? (
+                <>
+                  <label className="field-label">Savings goal<input value={goals.find((goal) => goal.id === selectedGoalId)?.name ?? "Goal not found"} readOnly /></label>
+                  <label className="field-label">Amount to remove <span className="input-wrap"><span>$</span><input name="amount" type="number" min="0.01" max={goals.find((goal) => goal.id === selectedGoalId)?.saved ?? 0} step="0.01" placeholder="0.00" autoFocus required /></span></label>
+                  <p className="transfer-note">This permanently removes money from the goal. It won&apos;t be added to cash, a card, or another account.</p>
+                </>
               ) : (
                 <>
                   <label className="field-label">Amount <span className="input-wrap"><span>$</span><input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" autoFocus required /></span></label>
@@ -990,7 +1025,7 @@ export default function Home() {
               {formError && <p className="form-error" role="alert">{formError}</p>}
               <div className="modal-actions">
                 <button type="button" className="cancel-button" onClick={() => setModal(null)}>Cancel</button>
-                <button type="submit" className="primary-button">{modal === "account" ? "Save account" : modal === "goal" ? "Create goal" : modal === "save" ? "Save money" : transactionType === "expense" ? "Save transaction" : transactionType === "deposit" ? "Add money" : transactionType === "payment" ? "Pay card" : "Move to cash"}</button>
+                <button type="submit" className="primary-button">{modal === "account" ? "Save account" : modal === "goal" ? "Create goal" : modal === "save" ? "Save money" : modal === "remove" ? "Remove money" : transactionType === "expense" ? "Save transaction" : transactionType === "deposit" ? "Add money" : transactionType === "payment" ? "Pay card" : "Move to cash"}</button>
               </div>
             </form>
             {modal === "transaction" && (transactionType === "withdrawal" || transactionType === "payment") && (
