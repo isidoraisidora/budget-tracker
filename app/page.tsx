@@ -298,8 +298,7 @@ export default function Home() {
     notation: "compact",
     maximumFractionDigits: 1,
   });
-  const totalBalance = accounts.reduce((total, account) => total + account.balance, 0) +
-    goals.reduce((total, goal) => total + goal.saved, 0);
+  const totalBalance = accounts.reduce((total, account) => total + account.balance, 0);
   const categoryTotals = categories.map((category) => ({
       category,
       amount: monthTransactions
@@ -693,7 +692,7 @@ export default function Home() {
             <article className="summary-card balance-card">
               <div className="summary-label">TOTAL BALANCE <span className="summary-mark green-mark">$</span></div>
               <div className="summary-value">{money(totalBalance)}</div>
-              <div className="summary-note">{money(totalSaved)} tucked into goals</div>
+              <div className="summary-note">{money(totalSaved)} tucked into goals (not included)</div>
             </article>
             <article className="summary-card spending-card">
               <div className="summary-label">SPENT THIS MONTH <span className="summary-mark blue-mark">↗</span></div>
