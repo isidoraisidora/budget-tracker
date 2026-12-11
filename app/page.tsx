@@ -70,6 +70,7 @@ export default function Home() {
   const [transactionType, setTransactionType] = useState<"expense" | "deposit" | "withdrawal" | "payment">("expense");
   const [activeSection, setActiveSection] = useState<"overview" | "activity">("overview");
   const [selectedActivityMonth, setSelectedActivityMonth] = useState("");
+  const [selectedActivityCategory, setSelectedActivityCategory] = useState<"all" | "uncategorized" | Category>("all");
   const [selectedStatisticsMonth, setSelectedStatisticsMonth] = useState("");
   const [formError, setFormError] = useState("");
 
@@ -323,6 +324,12 @@ export default function Home() {
   const activityMonthTransactions = [...transactions]
     .filter((transaction) => transaction.date.startsWith(activityMonth))
     .sort((first, second) => `${second.date}${second.id}`.localeCompare(`${first.date}${first.id}`));
+  const filteredActivityTransactions = activityMonthTransactions.filter((transaction) =>
+    selectedActivityCategory === "all"
+      || (selectedActivityCategory === "uncategorized"
+        ? !transaction.category
+        : transaction.category === selectedActivityCategory),
+  );
   const selectedGoal = goals.find((goal) => goal.id === selectedGoalDetailId);
   const selectedGoalTransactions = selectedGoal
     ? transactions
@@ -1107,29 +1114,50 @@ export default function Home() {
             <div className="activity-modal-toolbar">
               <div className="activity-modal-summary">
                 <strong>{new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(`${activityMonth}-01T12:00:00`))}</strong>
-                <span>{activityMonthTransactions.length} {activityMonthTransactions.length === 1 ? "activity" : "activities"}</span>
+                <span>{filteredActivityTransactions.length} {filteredActivityTransactions.length === 1 ? "activity" : "activities"}</span>
               </div>
-              <label className="activity-modal-month-picker">
-                <span>Month</span>
-                <select
-                  aria-label="Filter activity by month"
-                  value={activityMonth}
-                  onChange={(event) => setSelectedActivityMonth(event.target.value)}
-                >
-                  {availableActivityMonths.map((availableMonth) => (
-                    <option value={availableMonth} key={availableMonth}>
-                      {new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(`${availableMonth}-01T12:00:00`))}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="activity-modal-filters">
+                <label className="activity-modal-filter">
+                  <span>Month</span>
+                  <select
+                    aria-label="Filter activity by month"
+                    value={activityMonth}
+                    onChange={(event) => setSelectedActivityMonth(event.target.value)}
+                  >
+                    {availableActivityMonths.map((availableMonth) => (
+                      <option value={availableMonth} key={availableMonth}>
+                        {new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(`${availableMonth}-01T12:00:00`))}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="activity-modal-filter">
+                  <span>Category</span>
+                  <select
+                    aria-label="Filter activity by category"
+                    value={selectedActivityCategory}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setSelectedActivityCategory(
+                        value === "all" || value === "uncategorized"
+                          ? value
+                          : categories.find((category) => category === value) ?? "all",
+                      );
+                    }}
+                  >
+                    <option value="all">All categories</option>
+                    {categories.map((category) => <option value={category} key={category}>{category}</option>)}
+                    <option value="uncategorized">Uncategorized</option>
+                  </select>
+                </label>
+              </div>
             </div>
-            {activityMonthTransactions.length > 0 ? (
-              renderActivityRows(activityMonthTransactions)
+            {filteredActivityTransactions.length > 0 ? (
+              renderActivityRows(filteredActivityTransactions)
             ) : (
               <div className="empty-activity activity-modal-empty">
                 <span className="empty-activity-icon">↗</span>
-                <strong>No activity this month</strong>
+                <strong>{selectedActivityCategory === "all" ? "No activity this month" : `No ${selectedActivityCategory === "uncategorized" ? "uncategorized" : selectedActivityCategory} activity this month`}</strong>
                 <span>Your spending and other activities will show up here.</span>
               </div>
             )}

@@ -225,11 +225,12 @@ h1 { margin-bottom: 0; color: #2b3931; font-family: Georgia, 'Times New Roman', 
 .activity-modal-panel { display: flex; width: min(680px, 100%); max-height: min(90vh, 760px); flex-direction: column; overflow: hidden; }
 .activity-modal-panel .activity-list { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
 .activity-modal-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.activity-modal-filters { display: flex; align-items: flex-end; gap: 10px; }
 .activity-modal-summary { display: grid; gap: 4px; color: #536057; }
 .activity-modal-summary strong { font-size: 12px; font-weight: 550; }
 .activity-modal-summary span { color: #9aa49d; font-size: 10px; }
-.activity-modal-month-picker { display: grid; flex: 0 0 auto; gap: 5px; color: #89968d; font-size: 9px; font-weight: 600; letter-spacing: .5px; }
-.activity-modal-month-picker select { min-width: 150px; height: 34px; padding: 0 9px; border: 1px solid #e1e8d8; border-radius: 4px; background: #fff; color: #526357; font-size: 11px; letter-spacing: 0; }
+.activity-modal-filter { display: grid; flex: 0 0 auto; gap: 5px; color: #89968d; font-size: 9px; font-weight: 600; letter-spacing: .5px; }
+.activity-modal-filter select { min-width: 150px; height: 34px; padding: 0 9px; border: 1px solid #e1e8d8; border-radius: 4px; background: #fff; color: #526357; font-size: 11px; letter-spacing: 0; }
 .activity-modal-empty { border-top: 1px solid #eef1ee; }
 .modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
 .modal-heading .eyebrow { margin-bottom: 7px; }
@@ -315,8 +316,8 @@ h1 { margin-bottom: 0; color: #2b3931; font-family: Georgia, 'Times New Roman', 
   .statistics-month-picker select { min-width: 0; max-width: 100%; font-size: 10px; }
   .activity-modal-panel { padding: 18px 14px; }
   .activity-modal-toolbar { flex-wrap: wrap; }
-  .activity-modal-month-picker { margin-left: auto; }
-  .activity-modal-month-picker select { max-width: 100%; min-width: 140px; }
+  .activity-modal-filters { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .activity-modal-filter select { max-width: 100%; min-width: 140px; }
   .goal-history-summary { gap: 7px; padding: 10px 8px; }
   .goal-history-summary strong { font-size: 11px; }
   .goal-history-summary span { font-size: 9px; }
