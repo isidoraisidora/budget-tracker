@@ -66,6 +66,7 @@ export default function Home() {
   const [modal, setModal] = useState<"transaction" | "account" | "goal" | "save" | "remove" | null>(null);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [selectedGoalId, setSelectedGoalId] = useState("");
+  const [selectedGoalDetailId, setSelectedGoalDetailId] = useState("");
   const [transactionType, setTransactionType] = useState<"expense" | "deposit" | "withdrawal" | "payment">("expense");
   const [activeSection, setActiveSection] = useState<"overview" | "activity">("overview");
   const [selectedActivityMonth, setSelectedActivityMonth] = useState("");
@@ -322,6 +323,18 @@ export default function Home() {
   const activityMonthTransactions = [...transactions]
     .filter((transaction) => transaction.date.startsWith(activityMonth))
     .sort((first, second) => `${second.date}${second.id}`.localeCompare(`${first.date}${first.id}`));
+  const selectedGoal = goals.find((goal) => goal.id === selectedGoalDetailId);
+  const selectedGoalTransactions = selectedGoal
+    ? transactions
+      .filter((transaction) => transaction.goalId === selectedGoal.id)
+      .sort((first, second) => `${second.date}${second.id}`.localeCompare(`${first.date}${first.id}`))
+    : [];
+  const selectedGoalAdded = selectedGoalTransactions
+    .filter((transaction) => transaction.type === "saving")
+    .reduce((total, transaction) => total + transaction.amount, 0);
+  const selectedGoalRemoved = selectedGoalTransactions
+    .filter((transaction) => transaction.type === "withdrawal")
+    .reduce((total, transaction) => total + transaction.amount, 0);
   const accountName = (id: string, snapshot?: string) => accounts.find((account) => account.id === id)?.name ?? snapshot ?? "Account";
 
   function renderActivityRows(activityItems: Transaction[]) {
@@ -329,27 +342,32 @@ export default function Home() {
       <div className="activity-list">
         {activityItems.map((transaction) => {
           const isWithdrawal = transaction.type === "withdrawal";
+          const isGoalWithdrawal = isWithdrawal && Boolean(transaction.goalId);
           const isPayment = transaction.type === "payment";
           const isSaving = transaction.type === "saving";
           const isDeposit = transaction.type === "deposit";
           const isCardTopUp = isPayment && !transaction.destinationAccountId;
-          const isTransfer = isWithdrawal || (isPayment && !isCardTopUp);
+          const isTransfer = (isWithdrawal && !isGoalWithdrawal) || (isPayment && !isCardTopUp);
+          const transactionDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })
+            .format(new Date(`${transaction.date}T12:00:00`));
           return (
             <article className="activity-row" key={transaction.id}>
               <span className={`activity-icon ${isTransfer ? "transfer-icon" : isSaving || isDeposit || isCardTopUp ? "saving-icon" : `category-${transaction.category?.toLowerCase() ?? "other"}`}`}>
-                {isTransfer ? "↗" : isSaving ? "✳" : isDeposit || isCardTopUp ? "+" : transaction.category?.slice(0, 1) ?? "O"}
+                {isGoalWithdrawal ? "−" : isTransfer ? "↗" : isSaving ? "✳" : isDeposit || isCardTopUp ? "+" : transaction.category?.slice(0, 1) ?? "O"}
               </span>
               <div className="activity-detail">
-                <strong>{isWithdrawal ? "Cash withdrawal" : isPayment ? "Credit card payment" : isDeposit ? "Money added" : isSaving ? `Saved: ${goals.find((goal) => goal.id === transaction.goalId)?.name ?? "Savings goal"}` : transaction.category}</strong>
-                <span>{isTransfer
+                <strong>{isGoalWithdrawal ? `Removed from: ${goals.find((goal) => goal.id === transaction.goalId)?.name ?? "Savings goal"}` : isWithdrawal ? "Cash withdrawal" : isPayment ? "Credit card payment" : isDeposit ? "Money added" : isSaving ? `Saved: ${goals.find((goal) => goal.id === transaction.goalId)?.name ?? "Savings goal"}` : transaction.category}</strong>
+                <span>{isGoalWithdrawal
+                  ? `Savings goal · ${transactionDate}`
+                  : isTransfer
                   ? `${accountName(transaction.accountId, transaction.accountNameSnapshot)} to ${accountName(transaction.destinationAccountId ?? "", transaction.destinationAccountNameSnapshot)}`
                   : isSaving && transaction.sourceLabel ? transaction.sourceLabel
-                  : `${accountName(transaction.accountId, transaction.accountNameSnapshot)} · ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(`${transaction.date}T12:00:00`))}`}</span>
+                  : `${accountName(transaction.accountId, transaction.accountNameSnapshot)} · ${transactionDate}`}</span>
                 {transaction.comment && <span className="activity-comment" title={transaction.comment}>{transaction.comment}</span>}
               </div>
               <div className="activity-amount">
                 <strong className={isTransfer ? "transfer-amount" : isSaving || isDeposit || isCardTopUp ? "saving-amount" : "expense-amount"}>{isSaving || isDeposit || isCardTopUp ? "+" : "−"}{money(transaction.amount)}</strong>
-                <span>{isTransfer ? "Transfer" : isSaving ? "Saved" : isDeposit || isCardTopUp ? "Added" : "Expense"}</span>
+                <span>{isGoalWithdrawal ? "Removed" : isTransfer ? "Transfer" : isSaving ? "Saved" : isDeposit || isCardTopUp ? "Added" : "Expense"}</span>
               </div>
             </article>
           );
@@ -471,6 +489,8 @@ export default function Home() {
       return;
     }
 
+    const date = String(form.get("date") ?? today());
+    const comment = String(form.get("comment") ?? "").trim();
     if (modal === "remove") {
       const goal = goals.find((item) => item.id === selectedGoalId);
       const amount = Number(form.get("amount"));
@@ -489,6 +509,15 @@ export default function Home() {
       setGoals((current) => current.map((item) =>
         item.id === goal.id ? { ...item, saved: item.saved - amount } : item,
       ));
+      setTransactions((current) => [{
+        id: crypto.randomUUID(),
+        type: "withdrawal",
+        amount,
+        date,
+        accountId: "",
+        goalId: goal.id,
+        ...(comment ? { comment } : {}),
+      }, ...current]);
       setModal(null);
       return;
     }
@@ -499,8 +528,6 @@ export default function Home() {
       return;
     }
 
-    const date = String(form.get("date") ?? today());
-    const comment = String(form.get("comment") ?? "").trim();
     if (modal === "save") {
       const sourceId = String(form.get("sourceId") ?? "");
       const goalId = String(form.get("goalId") ?? "");
@@ -780,7 +807,14 @@ export default function Home() {
                   return (
                     <article className={`goal-card goal-card-${index % 3}`} key={goal.id}>
                       <div className="goal-card-top"><span className="goal-spark">✳</span><span>{Math.round(progress)}% there</span></div>
-                      <h3>{goal.name}</h3>
+                      <button
+                        className="goal-name-button"
+                        onClick={() => setSelectedGoalDetailId(goal.id)}
+                        aria-label={`View transactions for ${goal.name}`}
+                        aria-haspopup="dialog"
+                      >
+                        {goal.name}
+                      </button>
                       <div className="goal-progress-track"><span style={{ width: `${progress}%` }} /></div>
                       <div className="goal-amounts"><strong>{money(goal.saved)}</strong><span>of {money(goal.target)}</span></div>
                       <div className="goal-card-actions">
@@ -1001,6 +1035,8 @@ export default function Home() {
                 <>
                   <label className="field-label">Savings goal<input value={goals.find((goal) => goal.id === selectedGoalId)?.name ?? "Goal not found"} readOnly /></label>
                   <label className="field-label">Amount to remove <span className="input-wrap"><span>$</span><input name="amount" type="number" min="0.01" max={goals.find((goal) => goal.id === selectedGoalId)?.saved ?? 0} step="0.01" placeholder="0.00" autoFocus required /></span></label>
+                  <label className="field-label">Date<input name="date" type="date" defaultValue={currentDate} required /></label>
+                  <label className="field-label">Comment (optional)<input name="comment" type="text" maxLength={200} placeholder="Add a note about this activity" /></label>
                   <p className="transfer-note">This permanently removes money from the goal. It won&apos;t be added to cash, a card, or another account.</p>
                 </>
               ) : (
@@ -1074,6 +1110,36 @@ export default function Home() {
                 <span className="empty-activity-icon">↗</span>
                 <strong>No activity this month</strong>
                 <span>Your spending and other activities will show up here.</span>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {selectedGoal && (
+        <div className="modal-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSelectedGoalDetailId("");
+        }}>
+          <section className="modal-panel activity-modal-panel goal-history-panel" role="dialog" aria-modal="true" aria-labelledby="goal-history-title">
+            <div className="modal-heading">
+              <div>
+                <p className="eyebrow">YOUR SAVINGS, IN MOTION</p>
+                <h2 id="goal-history-title">{selectedGoal.name}</h2>
+              </div>
+              <button className="modal-close" onClick={() => setSelectedGoalDetailId("")} aria-label="Close goal transactions">×</button>
+            </div>
+            <div className="goal-history-summary">
+              <div><span>Added</span><strong>{money(selectedGoalAdded)}</strong></div>
+              <div><span>Removed</span><strong>{money(selectedGoalRemoved)}</strong></div>
+              <div><span>Current saved</span><strong>{money(selectedGoal.saved)}</strong></div>
+            </div>
+            {selectedGoalTransactions.length > 0 ? (
+              renderActivityRows(selectedGoalTransactions)
+            ) : (
+              <div className="empty-activity activity-modal-empty">
+                <span className="empty-activity-icon">✳</span>
+                <strong>No transactions for this goal yet</strong>
+                <span>Add money to the goal or remove saved money to see it here.</span>
               </div>
             )}
           </section>

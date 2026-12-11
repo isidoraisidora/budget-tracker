@@ -317,6 +317,9 @@ h1 { margin-bottom: 0; color: #2b3931; font-family: Georgia, 'Times New Roman', 
   .activity-modal-toolbar { flex-wrap: wrap; }
   .activity-modal-month-picker { margin-left: auto; }
   .activity-modal-month-picker select { max-width: 100%; min-width: 140px; }
+  .goal-history-summary { gap: 7px; padding: 10px 8px; }
+  .goal-history-summary strong { font-size: 11px; }
+  .goal-history-summary span { font-size: 9px; }
   .statistics-chart svg { height: 210px; }
   .statistics-summary { gap: 22px; }
   .lower-grid { gap: 25px; padding-top: 20px; }
@@ -382,7 +385,12 @@ h1 { color: #294335; }
 .goal-spark { color: var(--sun); font-size: 19px; line-height: 1; }
 .goal-card-1 .goal-spark { color: var(--coral); }
 .goal-card-2 .goal-spark { color: var(--blue); }
-.goal-card h3 { overflow: hidden; margin: 10px 0 12px; color: #3c4d40; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.goal-name-button { display: block; max-width: 100%; overflow: hidden; margin: 10px 0 12px; padding: 0; border: 0; background: transparent; color: #3c4d40; font-size: 13px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.goal-name-button:hover { color: var(--green-deep); text-decoration: underline; text-underline-offset: 3px; }
+.goal-history-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; padding: 13px; border: 1px solid #e8eee1; border-radius: 6px; background: #f8fbf3; }
+.goal-history-summary div { display: grid; gap: 5px; }
+.goal-history-summary span { color: #89968d; font-size: 10px; }
+.goal-history-summary strong { color: #405642; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 550; }
 .goal-progress-track { height: 7px; overflow: hidden; border-radius: 5px; background: rgba(86, 115, 75, .12); }
 .goal-progress-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #71bf74, #d1c94e); transition: width .35s ease; }
 .goal-card-1 .goal-progress-track span { background: linear-gradient(90deg, #f39b70, #e5c35e); }
@@ -444,7 +452,7 @@ h1 { color: #294335; }
   .goal-actions .quiet-button { min-height: 29px; padding: 0 7px; font-size: 9px; }
   .goal-grid { gap: 8px; }
   .goal-card { padding: 11px; }
-  .goal-card h3 { font-size: 12px; }
+  .goal-name-button { font-size: 12px; }
   .empty-goals { flex-wrap: wrap; }
   .empty-goals .text-action { margin-left: 46px; }
   .auth-panel { padding: 28px 23px; }
