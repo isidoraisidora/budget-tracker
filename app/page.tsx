@@ -388,6 +388,16 @@ export default function Home() {
     })));
   }
 
+  function removeGoal(goal: Goal) {
+    const linkedTransactions = transactions.filter((transaction) => transaction.goalId === goal.id).length;
+    if (!window.confirm(
+      `Delete "${goal.name}"? This will permanently remove its ${money(goal.saved)} saved balance and ${linkedTransactions} linked ${linkedTransactions === 1 ? "transaction" : "transactions"}. This can't be undone.`,
+    )) return;
+    setGoals((current) => current.filter((item) => item.id !== goal.id));
+    setTransactions((current) => current.filter((transaction) => transaction.goalId !== goal.id));
+    setSelectedGoalDetailId((current) => current === goal.id ? "" : current);
+  }
+
   function openModal(nextModal: "transaction" | "account" | "goal" | "save" | "remove", goalId?: string) {
     setFormError("");
     if (nextModal === "transaction") setTransactionType("expense");
@@ -806,7 +816,17 @@ export default function Home() {
                   const progress = Math.min((goal.saved / goal.target) * 100, 100);
                   return (
                     <article className={`goal-card goal-card-${index % 3}`} key={goal.id}>
-                      <div className="goal-card-top"><span className="goal-spark">✳</span><span>{Math.round(progress)}% there</span></div>
+                      <div className="goal-card-top">
+                        <span>{Math.round(progress)}% there</span>
+                        <button
+                          className="goal-delete-button"
+                          onClick={() => removeGoal(goal)}
+                          aria-label={`Delete ${goal.name} goal`}
+                          title="Delete goal"
+                        >
+                          ×
+                        </button>
+                      </div>
                       <button
                         className="goal-name-button"
                         onClick={() => setSelectedGoalDetailId(goal.id)}
@@ -817,6 +837,7 @@ export default function Home() {
                       </button>
                       <div className="goal-progress-track"><span style={{ width: `${progress}%` }} /></div>
                       <div className="goal-amounts"><strong>{money(goal.saved)}</strong><span>of {money(goal.target)}</span></div>
+                      <div className="goal-remaining">{money(Math.max(goal.target - goal.saved, 0))} left to reach goal</div>
                       <div className="goal-card-actions">
                         <button className="goal-save-link" onClick={() => openModal("save", goal.id)} disabled={progress >= 100}>
                           {progress >= 100 ? "Goal reached!" : "Add to this goal  →"}
