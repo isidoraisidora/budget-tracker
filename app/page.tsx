@@ -508,7 +508,14 @@ export default function Home() {
     try {
       const supabase = getSupabaseClient();
       if (authMode === "register") {
-        const { data, error } = await supabase.auth.signUp({ email, password });
+        const emailRedirectTo = process.env.NEXT_PUBLIC_SITE_URL
+          ? new URL("/", process.env.NEXT_PUBLIC_SITE_URL).toString()
+          : window.location.origin;
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo },
+        });
         if (error) throw error;
         if (data.session && data.user) {
           setIsReady(false);
