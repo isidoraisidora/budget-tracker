@@ -65,6 +65,7 @@ export default function Home() {
   const activeUserRef = useRef<string | null>(null);
   const [modal, setModal] = useState<"transaction" | "account" | "goal" | "save" | "remove" | null>(null);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  const [selectedChartTransaction, setSelectedChartTransaction] = useState<Transaction | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState("");
   const [selectedGoalDetailId, setSelectedGoalDetailId] = useState("");
   const [transactionType, setTransactionType] = useState<"expense" | "deposit" | "withdrawal" | "payment">("expense");
@@ -93,8 +94,12 @@ export default function Home() {
       if (!isMounted) return undefined;
       const supabase = getSupabaseClient();
       const authChange = supabase.auth.onAuthStateChange((_event, session) => {
-        setIsReady(false);
-        setActiveUser(session?.user.id ?? null);
+        const nextUserId = session?.user.id ?? null;
+        if (activeUserRef.current !== nextUserId) {
+          setIsReady(false);
+          activeUserRef.current = nextUserId;
+        }
+        setActiveUser(nextUserId);
         setActiveEmail(session?.user.email ?? "");
         setAccountCreatedDate(session?.user.created_at ? localDateString(new Date(session.user.created_at)) : today());
         setLocalDay(today());
@@ -129,6 +134,7 @@ export default function Home() {
 
     async function loadBudget() {
       try {
+        setDataError("");
         const supabase = getSupabaseClient();
         const [accountResult, goalResult, transactionResult] = await Promise.all([
           supabase.from("accounts").select("*").order("created_at"),
@@ -261,26 +267,19 @@ export default function Home() {
   const statisticsMonthDays = statisticsMonth
     ? new Date(Number(statisticsMonth.slice(0, 4)), Number(statisticsMonth.slice(5, 7)), 0).getDate()
     : 0;
-  const dailyCategoryTotals = new Map<string, Map<Category, number>>();
+  const dailyTransactions = new Map<string, Transaction[]>();
   statisticsMonthTransactions.forEach((transaction) => {
-    const categoryTotalsForDay = dailyCategoryTotals.get(transaction.date) ?? new Map<Category, number>();
-    const category = transaction.category ?? "Other";
-    categoryTotalsForDay.set(
-      category,
-      (categoryTotalsForDay.get(category) ?? 0) + transaction.amount,
-    );
-    dailyCategoryTotals.set(transaction.date, categoryTotalsForDay);
+    const transactionsForDay = dailyTransactions.get(transaction.date) ?? [];
+    transactionsForDay.push(transaction);
+    dailyTransactions.set(transaction.date, transactionsForDay);
   });
   const dailySpending = Array.from({ length: statisticsMonthDays }, (_, index) => {
     const date = `${statisticsMonth}-${String(index + 1).padStart(2, "0")}`;
-    const categoryAmounts = categories.map((category) => ({
-      category,
-      amount: dailyCategoryTotals.get(date)?.get(category) ?? 0,
-    }));
+    const transactionsForDay = dailyTransactions.get(date) ?? [];
     return {
       day: index + 1,
-      categoryAmounts,
-      amount: categoryAmounts.reduce((total, category) => total + category.amount, 0),
+      transactions: transactionsForDay,
+      amount: transactionsForDay.reduce((total, transaction) => total + transaction.amount, 0),
     };
   });
   const statisticsCategoryTotals = categories
@@ -943,7 +942,7 @@ export default function Home() {
             <div className="statistics-chart">
               <svg
                 viewBox="0 0 760 260"
-                role="img"
+                role="group"
                 aria-label={`${new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" })
                   .format(new Date(`${statisticsMonth}-01T12:00:00`))} daily spending, totaling ${money(statisticsMonthSpent)}`}
               >
@@ -958,31 +957,46 @@ export default function Home() {
                     </g>
                   );
                 })}
-                {dailySpending.map(({ day, amount, categoryAmounts }) => {
+                {dailySpending.map(({ day, amount, transactions: dayTransactions }) => {
                   const step = 688 / statisticsMonthDays;
                   const barWidth = Math.min(16, step * 0.58);
                   const x = 58 + (day - 1) * step + (step - barWidth) / 2;
                   const showDayLabel = [1, 5, 10, 15, 20, 25, statisticsMonthDays].includes(day);
                   return (
                     <g key={day}>
-                      {categoryAmounts.map(({ category, amount: categoryAmount }, categoryIndex) => {
-                        if (!categoryAmount) return null;
-                        const amountBefore = categoryAmounts
-                          .slice(0, categoryIndex)
+                      {dayTransactions.map((transaction, transactionIndex) => {
+                        const amountBefore = dayTransactions
+                          .slice(0, transactionIndex)
                           .reduce((total, item) => total + item.amount, 0);
-                        const segmentHeight = (categoryAmount / spendingChartScale) * 190;
-                        const y = 210 - ((amountBefore + categoryAmount) / spendingChartScale) * 190;
+                        const segmentHeight = (transaction.amount / spendingChartScale) * 190;
+                        const y = 210 - ((amountBefore + transaction.amount) / spendingChartScale) * 190;
+                        const category = transaction.category ?? "Other";
+                        const transactionDate = new Intl.DateTimeFormat("en-US", {
+                          month: "long",
+                          day: "numeric",
+                          year: "numeric",
+                        }).format(new Date(`${transaction.date}T12:00:00`));
                         return (
                           <rect
-                            key={category}
+                            key={transaction.id}
                             x={x}
                             y={y}
                             width={barWidth}
                             height={segmentHeight}
                             rx="2"
-                            className={`statistics-bar fill-${category.toLowerCase()}`}
+                            className={`statistics-bar statistics-transaction-bar fill-${category.toLowerCase()}`}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`${category} expense, ${money(transaction.amount)}, ${transactionDate}. Paid from ${accountName(transaction.accountId, transaction.accountNameSnapshot)}. Open transaction details`}
+                            onClick={() => setSelectedChartTransaction(transaction)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                setSelectedChartTransaction(transaction);
+                              }
+                            }}
                           >
-                            <title>{`Day ${day} · ${category}: ${money(categoryAmount)}`}</title>
+                            <title>{`${category} · ${money(transaction.amount)} · ${transactionDate}`}</title>
                           </rect>
                         );
                       })}
@@ -1017,6 +1031,32 @@ export default function Home() {
           <footer className="page-footer"><span>POCKET <i>·</i> YOUR MONEY, YOUR WAY</span><span>Balances update as you log activity</span></footer>
         </div>
       </section>
+
+      {selectedChartTransaction && (
+        <div className="modal-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSelectedChartTransaction(null);
+        }}>
+          <section className="modal-panel transaction-detail-panel" role="dialog" aria-modal="true" aria-labelledby="transaction-detail-title">
+            <div className="modal-heading">
+              <div>
+                <p className="eyebrow">TRANSACTION DETAILS</p>
+                <h2 id="transaction-detail-title">{selectedChartTransaction.category ?? "Other"} expense</h2>
+              </div>
+              <button className="modal-close" onClick={() => setSelectedChartTransaction(null)} aria-label="Close transaction details">×</button>
+            </div>
+            <div className="transaction-detail-total">
+              <span>Amount</span>
+              <strong className="transaction-detail-amount">{money(selectedChartTransaction.amount)}</strong>
+            </div>
+            <dl className="transaction-detail-list">
+              <div className="transaction-detail-date"><dt>Date</dt><dd>{new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(new Date(`${selectedChartTransaction.date}T12:00:00`))}</dd></div>
+              <div><dt>Category</dt><dd>{selectedChartTransaction.category ?? "Other"}</dd></div>
+              <div><dt>Paid from</dt><dd>{accountName(selectedChartTransaction.accountId, selectedChartTransaction.accountNameSnapshot)}</dd></div>
+              {selectedChartTransaction.comment && <div><dt>Note</dt><dd>{selectedChartTransaction.comment}</dd></div>}
+            </dl>
+          </section>
+        </div>
+      )}
 
       {modal && (
         <div className="modal-backdrop" onMouseDown={(event) => {
