@@ -33,8 +33,19 @@ type Transaction = {
 };
 
 const categories: Category[] = ["Food", "Clothes", "Coffee", "Travelling", "Other"];
+const WEEK_DATE_FALLBACK = "2000-01-03";
 const localDateString = (date: Date) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+const shiftDate = (date: string, days: number) => {
+  const shifted = new Date(`${date}T12:00:00`);
+  shifted.setDate(shifted.getDate() + days);
+  return localDateString(shifted);
+};
+const weekStartDate = (date: string) => {
+  const selectedDate = new Date(`${date}T12:00:00`);
+  selectedDate.setDate(selectedDate.getDate() - ((selectedDate.getDay() + 6) % 7));
+  return localDateString(selectedDate);
 };
 const today = () => localDateString(new Date());
 const daysBetween = (start: string, end: string) =>
@@ -73,6 +84,7 @@ export default function Home() {
   const [selectedActivityMonth, setSelectedActivityMonth] = useState("");
   const [selectedActivityCategory, setSelectedActivityCategory] = useState<"all" | "uncategorized" | Category>("all");
   const [selectedStatisticsMonth, setSelectedStatisticsMonth] = useState("");
+  const [selectedWeekDate, setSelectedWeekDate] = useState("");
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
@@ -330,6 +342,40 @@ export default function Home() {
         .reduce((total, transaction) => total + transaction.amount, 0),
     }));
   const maxCategoryAmount = Math.max(...categoryTotals.map((item) => item.amount), 1);
+  const weekDate = selectedWeekDate || currentDate || WEEK_DATE_FALLBACK;
+  const currentWeekStart = weekStartDate(currentDate || WEEK_DATE_FALLBACK);
+  const selectedWeekStart = weekStartDate(weekDate);
+  const selectedWeekEnd = shiftDate(selectedWeekStart, 6);
+  const comparisonWeekStart = selectedWeekStart === currentWeekStart
+    ? shiftDate(selectedWeekStart, -7)
+    : currentWeekStart;
+  const comparisonWeekEnd = shiftDate(comparisonWeekStart, 6);
+  const selectedWeekTransactions = transactions.filter((transaction) =>
+    transaction.type === "expense"
+      && transaction.date >= selectedWeekStart
+      && transaction.date <= selectedWeekEnd,
+  );
+  const comparisonWeekTransactions = transactions.filter((transaction) =>
+    transaction.type === "expense"
+      && transaction.date >= comparisonWeekStart
+      && transaction.date <= comparisonWeekEnd,
+  );
+  const selectedWeekSpent = selectedWeekTransactions.reduce((total, transaction) => total + transaction.amount, 0);
+  const comparisonWeekSpent = comparisonWeekTransactions.reduce((total, transaction) => total + transaction.amount, 0);
+  const weeklySpendingDifference = selectedWeekSpent - comparisonWeekSpent;
+  const weeklyComparisonLabel = selectedWeekStart === currentWeekStart ? "last week" : "current week";
+  const weeklyCategoryTotals = categories.map((category) => ({
+    category,
+    amount: selectedWeekTransactions
+      .filter((transaction) => (transaction.category ?? "Other") === category)
+      .reduce((total, transaction) => total + transaction.amount, 0),
+  }));
+  const weekDateRange = `${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })
+    .format(new Date(`${selectedWeekStart}T12:00:00`))} – ${new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${selectedWeekEnd}T12:00:00`))}`;
   const cashAccounts = accounts.filter((account) => account.type === "cash");
   const cardAccounts = accounts.filter((account) => account.type === "card");
   const totalSaved = goals.reduce((total, goal) => total + goal.saved, 0);
@@ -920,21 +966,58 @@ export default function Home() {
               )}
             </section>
 
-              <section className="section-block spending-section" aria-labelledby="spending-title">
-              <div className="section-heading spending-heading">
-                <div><h2 id="spending-title">Spending by category</h2><p>This month</p></div>
-                <span className="month-chip">{currentDate ? new Intl.DateTimeFormat("en-US", { month: "short" }).format(new Date(`${currentDate}T12:00:00`)) : ""}</span>
-              </div>
-              <div className="category-chart">
-                {categoryTotals.map(({ category, amount }) => (
-                  <div className="category-row" key={category}>
-                    <div className="category-row-label"><span className={`category-dot dot-${category.toLowerCase()}`} />{category}<strong>{money(amount)}</strong></div>
-                    <div className="category-track"><span className={`category-fill fill-${category.toLowerCase()}`} style={{ width: `${amount ? Math.max((amount / maxCategoryAmount) * 100, 5) : 0}%` }} /></div>
+              <div className="spending-column">
+                <section className="section-block spending-section" aria-labelledby="spending-title">
+                  <div className="section-heading spending-heading">
+                    <div><h2 id="spending-title">Spending by category</h2><p>This month</p></div>
+                    <span className="month-chip">{currentDate ? new Intl.DateTimeFormat("en-US", { month: "short" }).format(new Date(`${currentDate}T12:00:00`)) : ""}</span>
                   </div>
-                ))}
+                  <div className="category-chart">
+                    {categoryTotals.map(({ category, amount }) => (
+                      <div className="category-row" key={category}>
+                        <div className="category-row-label"><span className={`category-dot dot-${category.toLowerCase()}`} />{category}<strong>{money(amount)}</strong></div>
+                        <div className="category-track"><span className={`category-fill fill-${category.toLowerCase()}`} style={{ width: `${amount ? Math.max((amount / maxCategoryAmount) * 100, 5) : 0}%` }} /></div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="section-block weekly-spending-section" aria-labelledby="weekly-spending-title">
+                  <div className="weekly-spending-heading">
+                    <div>
+                      <h2 id="weekly-spending-title">Spending by week</h2>
+                      <p>{weekDateRange}</p>
+                    </div>
+                    <label className="weekly-date-picker">
+                      <span>Pick a date</span>
+                      <input
+                        type="date"
+                        aria-label="Choose a date in the week to view"
+                        value={weekDate}
+                        onChange={(event) => setSelectedWeekDate(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="weekly-spending-summary">
+                    <div className="weekly-total">
+                      <span>Total spent</span>
+                      <strong>{money(selectedWeekSpent)}</strong>
+                    </div>
+                    <div className={`weekly-difference ${weeklySpendingDifference > 0 ? "weekly-difference-up" : weeklySpendingDifference < 0 ? "weekly-difference-down" : ""}`}>
+                      <span>{weeklySpendingDifference > 0 ? "More than" : weeklySpendingDifference < 0 ? "Less than" : "Same as"} {weeklyComparisonLabel}</span>
+                      <strong>{weeklySpendingDifference > 0 ? "+" : weeklySpendingDifference < 0 ? "−" : ""}{money(Math.abs(weeklySpendingDifference))}</strong>
+                    </div>
+                  </div>
+                  <div className="weekly-category-grid">
+                    {weeklyCategoryTotals.map(({ category, amount }) => (
+                      <div className="weekly-category-row" key={category}>
+                        <span><i className={`category-dot dot-${category.toLowerCase()}`} />{category}</span>
+                        <strong>{money(amount)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </section>
               </div>
-              <button className="category-footer" onClick={() => openModal("transaction")}>Track a purchase <span>→</span></button>
-            </section>
           </div>
           <section className="section-block statistics-section" aria-labelledby="statistics-title">
             <div className="section-heading statistics-heading">
