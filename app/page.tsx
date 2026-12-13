@@ -33,6 +33,7 @@ type Transaction = {
 };
 
 const categories: Category[] = ["Food", "Clothes", "Coffee", "Travelling", "Other"];
+const MODAL_CLOSE_DURATION_MS = 240;
 const localDateString = (date: Date) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
@@ -63,7 +64,9 @@ export default function Home() {
   const [saveAttempt, setSaveAttempt] = useState(0);
   const saveQueue = useRef(Promise.resolve());
   const activeUserRef = useRef<string | null>(null);
+  const modalCloseTimer = useRef<number | null>(null);
   const [modal, setModal] = useState<"transaction" | "account" | "goal" | "save" | "remove" | null>(null);
+  const [isModalClosing, setIsModalClosing] = useState(false);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [selectedChartTransaction, setSelectedChartTransaction] = useState<Transaction | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState("");
@@ -89,26 +92,36 @@ export default function Home() {
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || isModalClosing) return;
+
+      function closeWithAnimation(close: () => void) {
+        event.preventDefault();
+        setIsModalClosing(true);
+        modalCloseTimer.current = window.setTimeout(() => {
+          close();
+          setIsModalClosing(false);
+          modalCloseTimer.current = null;
+        }, MODAL_CLOSE_DURATION_MS);
+      }
 
       if (selectedGoalDetailId) {
-        event.preventDefault();
-        setSelectedGoalDetailId("");
+        closeWithAnimation(() => setSelectedGoalDetailId(""));
       } else if (activityDialogOpen) {
-        event.preventDefault();
-        setActivityDialogOpen(false);
+        closeWithAnimation(() => setActivityDialogOpen(false));
       } else if (modal) {
-        event.preventDefault();
-        setModal(null);
+        closeWithAnimation(() => setModal(null));
       } else if (selectedChartTransaction) {
-        event.preventDefault();
-        setSelectedChartTransaction(null);
+        closeWithAnimation(() => setSelectedChartTransaction(null));
       }
     }
 
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [activityDialogOpen, modal, selectedChartTransaction, selectedGoalDetailId]);
+  }, [activityDialogOpen, isModalClosing, modal, selectedChartTransaction, selectedGoalDetailId]);
+
+  useEffect(() => () => {
+    if (modalCloseTimer.current !== null) window.clearTimeout(modalCloseTimer.current);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -1056,8 +1069,8 @@ export default function Home() {
       </section>
 
       {selectedChartTransaction && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setSelectedChartTransaction(null);
+        <div className={`modal-backdrop ${isModalClosing ? "modal-backdrop-closing" : ""}`} onMouseDown={(event) => {
+          if (!isModalClosing && event.target === event.currentTarget) setSelectedChartTransaction(null);
         }}>
           <section className="modal-panel transaction-detail-panel" role="dialog" aria-modal="true" aria-labelledby="transaction-detail-title">
             <div className="modal-heading">
@@ -1082,8 +1095,8 @@ export default function Home() {
       )}
 
       {modal && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setModal(null);
+        <div className={`modal-backdrop ${isModalClosing ? "modal-backdrop-closing" : ""}`} onMouseDown={(event) => {
+          if (!isModalClosing && event.target === event.currentTarget) setModal(null);
         }}>
           <section className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <div className="modal-heading">
@@ -1163,8 +1176,8 @@ export default function Home() {
       )}
 
       {activityDialogOpen && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setActivityDialogOpen(false);
+        <div className={`modal-backdrop ${isModalClosing ? "modal-backdrop-closing" : ""}`} onMouseDown={(event) => {
+          if (!isModalClosing && event.target === event.currentTarget) setActivityDialogOpen(false);
         }}>
           <section className="modal-panel activity-modal-panel" id="activity-modal" role="dialog" aria-modal="true" aria-labelledby="activity-modal-title">
             <div className="modal-heading">
@@ -1229,8 +1242,8 @@ export default function Home() {
       )}
 
       {selectedGoal && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setSelectedGoalDetailId("");
+        <div className={`modal-backdrop ${isModalClosing ? "modal-backdrop-closing" : ""}`} onMouseDown={(event) => {
+          if (!isModalClosing && event.target === event.currentTarget) setSelectedGoalDetailId("");
         }}>
           <section className="modal-panel activity-modal-panel goal-history-panel" role="dialog" aria-modal="true" aria-labelledby="goal-history-title">
             <div className="modal-heading">
