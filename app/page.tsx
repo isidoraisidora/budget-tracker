@@ -88,6 +88,29 @@ export default function Home() {
   }, [activeUser]);
 
   useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+
+      if (selectedGoalDetailId) {
+        event.preventDefault();
+        setSelectedGoalDetailId("");
+      } else if (activityDialogOpen) {
+        event.preventDefault();
+        setActivityDialogOpen(false);
+      } else if (modal) {
+        event.preventDefault();
+        setModal(null);
+      } else if (selectedChartTransaction) {
+        event.preventDefault();
+        setSelectedChartTransaction(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [activityDialogOpen, modal, selectedChartTransaction, selectedGoalDetailId]);
+
+  useEffect(() => {
     let isMounted = true;
     let subscription: { unsubscribe: () => void } | undefined;
     void Promise.resolve().then(() => {
